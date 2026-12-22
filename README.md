@@ -12,7 +12,7 @@ travel time, not just distance to the midpoint.
 
 | Enter both spots | Fairest spot, ranked | 3D flyover briefing |
 |---|---|---|
-| ![Enter two places](../../../Documents/screenshots/01-enter-two-places.png) | ![Ranked results](../../../Documents/screenshots/02-fairest-spot-ranked.png) | ![3D flyover](../../../Documents/screenshots/03-3d-flyover.png) |
+| ![Enter two places](screenshots/01-enter-two-places.png) | ![Ranked results](screenshots/02-fairest-spot-ranked.png) | ![3D flyover](screenshots/03-3d-flyover.png) |
 
 ## What it does
 
