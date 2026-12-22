@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand accent, matched to the web build's route-line indigo for a consistent look. -->
+    <color name="brand">#4F7CFF</color>
+    <color name="brand_dark">#3A5FE0</color>
+    <color name="brand_soft">#E7ECFF</color>
+
+    <color name="ink">#1B1C20</color>
+    <color name="ink_muted">#6B6D76</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_alt">#F4F5F8</color>
+    <color name="outline">#E2E4EA</color>
+
+    <color name="fair_gold">#C8922A</color>
+    <color name="fair_gold_bg">#FBF1DD</color>
+
+    <color name="error">#D1495B</color>
+    <color name="error_bg">#FBEAEC</color>
+</resources>

@@ -1,0 +1,7 @@
+# Copy this file to gradle.properties and paste your own key — gradle.properties is gitignored
+# so a real key never lands in source control. Get a free publishable key (mpk_...) at
+# https://developers.mappls.world/console
+MAPPLS_KEY=mpk_your_key_here
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+org.gradle.jvmargs=-Xmx4g

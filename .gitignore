@@ -1,0 +1,20 @@
+# Local Android SDK path, machine-specific
+local.properties
+
+# Your real Mappls key lives here — never commit it. Copy gradle.properties.example instead.
+gradle.properties
+
+# Build outputs and caches
+.gradle/
+.kotlin/
+app/build/
+build/
+*.iml
+.idea/
+
+# JVM/Gradle crash dumps
+*.hprof
+hs_err_pid*.log
+
+# OS cruft
+.DS_Store
