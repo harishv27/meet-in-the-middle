@@ -10,9 +10,15 @@ travel time, not just distance to the midpoint.
 
 ## Screenshots
 
-| Enter both spots | Fairest spot, ranked | 3D flyover briefing |
-|---|---|---|
-| ![Enter two places](screenshots/01-enter-two-places.png) | ![Ranked results](screenshots/02-fairest-spot-ranked.png) | ![3D flyover](screenshots/03-3d-flyover.png) |
+| Enter both spots | Fairest spot, ranked |
+|---|---|
+| ![Enter two places](screenshots/01-enter-two-places.png) | ![Ranked results](screenshots/02-fairest-spot-ranked.png) |
+
+| Live Drive, turn by turn | 3D immersive flyover |
+|---|---|
+| ![Drive](screenshots/04-drive-route.png) | ![3D flyover](screenshots/03-3d-flyover.png) |
+
+A full demo video and slide deck are in [`showcase/`](showcase/).
 
 ## What it does
 
