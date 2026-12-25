@@ -3,12 +3,21 @@
     <style name="Theme.MeetInTheMiddle" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorPrimaryDark">@color/brand_dark</item>
-        <item name="colorOnPrimary">@color/surface</item>
+        <item name="colorOnPrimary">@color/on_brand</item>
         <item name="colorSecondary">@color/brand</item>
         <item name="android:colorBackground">@color/surface_alt</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/ink</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorOnSurfaceVariant">@color/ink_muted</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorSecondaryContainer">@color/brand_soft</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="colorSurfaceContainerHigh">@color/surface</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_alt</item>
+    </style>
+
+    <style name="Theme.MeetInTheMiddle.World">
+        <item name="android:windowBackground">@android:color/black</item>
     </style>
 </resources>

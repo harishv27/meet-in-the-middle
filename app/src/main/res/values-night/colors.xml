@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_soft">#26304F</color>
+    <color name="ink">#ECEDF2</color>
+    <color name="ink_muted">#A3A6B2</color>
+    <color name="surface">#17191F</color>
+    <color name="surface_alt">#20232B</color>
+    <color name="outline">#343843</color>
+    <color name="fair_gold">#F0C063</color>
+    <color name="fair_gold_bg">#3A301A</color>
+    <color name="error">#FF8A99</color>
+    <color name="error_bg">#43242A</color>
+</resources>

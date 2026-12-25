@@ -27,7 +27,7 @@
         android:layout_width="220dp"
         android:layout_height="220dp"
         android:layout_marginTop="20dp"
-        android:background="@color/surface" />
+        android:contentDescription="QR code of your Mappls Pin" />
 
     <TextView
         android:layout_width="wrap_content"

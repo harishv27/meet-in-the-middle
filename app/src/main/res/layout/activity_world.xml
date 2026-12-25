@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/worldRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <FrameLayout
+        android:id="@+id/immersiveContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Covers the bare globe until the first picture is there, and says so when it never comes. -->
+    <LinearLayout
+        android:id="@+id/veil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0B0D12"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+        <ProgressBar
+            android:id="@+id/veilSpinner"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:indeterminateTint="@color/brand" />
+        <TextView
+            android:id="@+id/veilText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:maxWidth="300dp"
+            android:textColor="@color/on_brand"
+            android:textSize="15sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/veilRetry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Try again"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/veilClose"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Back"
+            android:textColor="@color/on_glass_muted" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/topPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_glass"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="4dp">
+            <ImageButton
+                android:id="@+id/close3dButton"
+                style="@style/GlassButton"
+                android:contentDescription="Close 3D"
+                android:src="@drawable/ic_close" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp">
+                <TextView
+                    android:id="@+id/overlayPlaceName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_brand"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/overlayTimes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="@color/on_glass_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+            <ImageButton
+                android:id="@+id/previousPlace"
+                style="@style/GlassButton"
+                android:contentDescription="Previous place"
+                android:src="@drawable/ic_previous" />
+            <ImageButton
+                android:id="@+id/nextPlace"
+                style="@style/GlassButton"
+                android:contentDescription="Next place"
+                android:src="@drawable/ic_next" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/offlineNote"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:background="@drawable/bg_glass"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:text="You\'re offline. The city fills in when you\'re back."
+            android:textColor="@color/on_brand"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/turnBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_turn"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginEnd="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_route"
+                app:tint="@color/on_brand" />
+            <TextView
+                android:id="@+id/turnText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:lines="2"
+                android:gravity="center_vertical"
+                android:textColor="@color/on_brand"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_glass"
+        android:orientation="vertical"
+        android:paddingVertical="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="4dp">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:maxLines="4"
+                    android:minLines="2"
+                    android:textColor="@color/on_brand"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/conditions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_glass_muted"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+            <ImageButton
+                android:id="@+id/skyButton"
+                style="@style/GlassButton"
+                android:contentDescription="Light and weather"
+                android:src="@drawable/ic_sky" />
+            <ImageButton
+                android:id="@+id/shareButton"
+                style="@style/GlassButton"
+                android:contentDescription="Send a picture of this place"
+                android:src="@drawable/ic_share" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/skyPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/hourText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:text="Slide to see it at another hour"
+                android:textColor="@color/on_glass_muted"
+                android:textSize="13sp" />
+            <com.google.android.material.slider.Slider
+                android:id="@+id/hourSlider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:contentDescription="Hour of the day"
+                android:value="12"
+                android:valueFrom="0"
+                android:valueTo="24"
+                app:labelBehavior="gone"
+                app:thumbColor="@color/on_brand"
+                app:trackColorActive="@color/brand"
+                app:trackColorInactive="#4A4F5E" />
+            <HorizontalScrollView style="@style/ChipRow">
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/weatherChips"
+                    style="@style/ChipRowGroup" />
+            </HorizontalScrollView>
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/driveOptions"
+            style="@style/ChipRow"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/driveWho"
+                    style="@style/ChipRowGroup" />
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/driveViews"
+                    style="@style/ChipRowGroup" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <HorizontalScrollView style="@style/ChipRow">
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/sceneChips"
+                style="@style/ChipRowGroup" />
+        </HorizontalScrollView>
+    </LinearLayout>
+</FrameLayout>

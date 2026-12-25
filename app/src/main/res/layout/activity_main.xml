@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
@@ -14,6 +14,7 @@
 
     <!-- Small brand header, floating over the map's top edge. -->
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/header"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
@@ -39,8 +40,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Powered by Mappls World"
-                android:textColor="@color/brand"
-                android:textSize="10sp"
+                android:textColor="@color/ink_muted"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -53,7 +54,7 @@
         android:layout_gravity="top"
         android:layout_margin="16dp"
         android:visibility="gone"
-        app:cardBackgroundColor="@color/ink"
+        app:cardBackgroundColor="@color/brand_dark"
         app:cardCornerRadius="18dp"
         app:cardElevation="20dp">
 
@@ -69,7 +70,7 @@
                 android:layout_height="22dp"
                 android:layout_marginEnd="12dp"
                 android:src="@drawable/ic_route"
-                app:tint="@color/surface" />
+                app:tint="@color/on_brand" />
 
             <TextView
                 android:id="@+id/navInstruction"
@@ -78,7 +79,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/surface"
+                android:textColor="@color/on_brand"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -90,37 +91,26 @@
                 android:layout_marginStart="8dp"
                 android:text="Stop"
                 android:textAllCaps="false"
-                android:textColor="@color/surface" />
+                android:textColor="@color/on_brand" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Bottom sheet: everything the user interacts with. Capped below a top margin so it
-         always has a concrete maximum height — otherwise a wrap_content sheet in a FrameLayout
-         can starve its own later children of space once the content list grows (a real bug we
-         hit here once already). The sheet itself scrolls, so nothing is ever unreachable. -->
-    <com.google.android.material.card.MaterialCardView
+    <!-- Bottom sheet: drag it up for the list, down for the map. MainActivity sizes it. -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/sheet"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_marginTop="380dp"
-        app:cardBackgroundColor="@color/surface"
-        app:cardCornerRadius="0dp"
-        app:cardElevation="12dp"
-        app:strokeWidth="0dp">
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_sheet_top"
+        android:clipToPadding="false"
+        android:elevation="12dp"
+        android:scrollbars="none"
+        app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 
-        <androidx.core.widget.NestedScrollView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scrollbars="none">
-
-        <!-- A plain rounded-top shape layered on the card gives rounded corners without
-             clipping Material ripple/elevation oddly on older APIs. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_sheet_top"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
+            android:paddingHorizontal="24dp"
             android:paddingTop="14dp"
             android:paddingBottom="20dp">
 
@@ -131,56 +121,50 @@
                 android:layout_gravity="center_horizontal"
                 android:background="@color/outline" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="Where do you want to meet?"
-                android:textColor="@color/ink"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Add your spot, bring in your friend's, and we'll find a cafe that's fair by travel time."
-                    android:textColor="@color/ink_muted"
-                    android:textSize="13sp" />
-
+                    android:text="Where shall we meet?"
+                    android:textColor="@color/ink"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/askButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.Material3.Button.TextButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:text="Ask"
+                    android:contentDescription="Ask the map a question"
+                    app:icon="@drawable/ic_ask"
+                    app:iconSize="18dp" />
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/kindChips"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="8dp"
-                    android:text="Ask"
-                    android:textAllCaps="false"
-                    android:textColor="@color/brand"
-                    android:textSize="12sp"
-                    app:icon="@drawable/ic_ask"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/brand" />
-            </LinearLayout>
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true" />
+            </HorizontalScrollView>
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/inputALayout"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="4dp"
                 android:hint="Your starting point"
                 app:boxCornerRadiusBottomEnd="14dp"
                 app:boxCornerRadiusBottomStart="14dp"
@@ -195,18 +179,21 @@
                 app:endIconTint="@color/brand"
                 app:endIconContentDescription="Use my current location">
 
-                <com.google.android.material.textfield.TextInputEditText
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
                     android:id="@+id/inputA"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="text"
+                    android:completionThreshold="1"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapWords|textNoSuggestions"
+                    android:maxLength="120"
                     android:singleLine="true" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- Hand your spot to your friend's phone as a Mappls Pin (QR or a short code),
                  and bring theirs back the same way — no server of our own involved. -->
             <LinearLayout
+                android:id="@+id/addFriendRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -258,17 +245,19 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="8dp"
-                android:padding="4dp"
-                android:text="Enter their code manually instead"
+                android:minHeight="48dp"
+                android:gravity="center"
+                android:padding="8dp"
+                android:text="Or enter their pin or place"
                 android:textColor="@color/brand"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <!-- Appears once a friend's Mappls Pin has been decoded. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/friendStatusCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="10dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/brand_soft"
                 app:cardCornerRadius="14dp"
@@ -281,7 +270,7 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="14dp"
-                    android:paddingVertical="10dp">
+                    android:paddingVertical="0dp">
 
                     <ImageView
                         android:layout_width="18dp"
@@ -305,7 +294,9 @@
                         android:id="@+id/clearFriendButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:padding="4dp"
+                        android:minHeight="48dp"
+                        android:gravity="center"
+                        android:paddingHorizontal="8dp"
                         android:text="Change"
                         android:textColor="@color/brand"
                         android:textSize="12sp" />
@@ -324,7 +315,7 @@
                 app:cornerRadius="26dp"
                 app:icon="@drawable/ic_coffee"
                 app:iconGravity="textStart"
-                app:iconTint="@color/surface" />
+                app:iconTint="@color/on_brand" />
 
             <!-- Status row: a small spinner plus a one-line status, both hidden when idle. -->
             <LinearLayout
@@ -348,126 +339,17 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@color/ink_muted"
+                    android:accessibilityLiveRegion="polite"
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <androidx.core.widget.NestedScrollView
-                android:layout_width="match_parent"
-                android:layout_height="280dp"
-                android:layout_marginTop="8dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/resultsContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </androidx.core.widget.NestedScrollView>
-
-            <!-- Appears once a candidate is tapped: drive it, or preview it in 3D. -->
             <LinearLayout
-                android:id="@+id/actionRow"
+                android:id="@+id/resultsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/startNavButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:text="Drive"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    app:backgroundTint="@color/brand"
-                    app:cornerRadius="24dp"
-                    app:icon="@drawable/ic_route"
-                    app:iconGravity="textStart"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/surface" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/transitButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="Transit"
-                    android:textAllCaps="false"
-                    android:textColor="@color/brand"
-                    android:textSize="13sp"
-                    app:cornerRadius="24dp"
-                    app:icon="@drawable/ic_transit"
-                    app:iconGravity="textStart"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/brand"
-                    app:strokeColor="@color/brand" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/preview3dButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="3D"
-                    android:textAllCaps="false"
-                    android:textColor="@color/brand"
-                    android:textSize="13sp"
-                    app:cornerRadius="24dp"
-                    app:icon="@drawable/ic_cube"
-                    app:iconGravity="textStart"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/brand"
-                    app:strokeColor="@color/brand" />
-            </LinearLayout>
-
-            <!-- Road reports: live traffic + incidents along the drive route (client.live, client.incidents). -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/roadReportsCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:visibility="gone"
-                app:cardBackgroundColor="@color/surface_alt"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp"
-                app:rippleColor="@color/brand_soft"
-                app:strokeColor="@color/outline"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="12dp">
-
-                    <ImageView
-                        android:id="@+id/roadReportsIcon"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_marginEnd="10dp"
-                        android:src="@drawable/ic_warning"
-                        app:tint="@color/ink_muted" />
-
-                    <TextView
-                        android:id="@+id/roadReportsText"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textColor="@color/ink"
-                        android:textSize="13sp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
         </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
-    </com.google.android.material.card.MaterialCardView>
+    </androidx.core.widget.NestedScrollView>
 
-</FrameLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -16,4 +16,10 @@
 
     <color name="error">#D1495B</color>
     <color name="error_bg">#FBEAEC</color>
+
+    <!-- The same in light and dark: text on the brand colour, your friend's line, panels over 3D. -->
+    <color name="on_brand">#FFFFFF</color>
+    <color name="friend">#F5A524</color>
+    <color name="glass">#E614161C</color>
+    <color name="on_glass_muted">#C3C6D1</color>
 </resources>
