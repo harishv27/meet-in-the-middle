@@ -24,14 +24,27 @@ enum class PlaceKind(val label: String, val plural: String, val category: String
     CINEMA("Cinema", "cinemas", "leisure.cinema"),
 }
 
-data class Candidate(val spot: Spot, val youS: Int, val friendS: Int) {
-    val worstS get() = max(youS, friendS)
-    val gapMin get() = abs(minutes(youS) - minutes(friendS))
+/** Someone on their way. The first person of a trip is always the one holding the phone. */
+data class Person(val name: String, val spot: Spot)
+
+const val YOU = "You"
+const val MAX_FRIENDS = 4
+
+/** What to call the next friend: by their name, by "Friend" without one, and numbered if that is taken. */
+fun nameFor(taken: List<String>, wanted: String = ""): String {
+    val name = wanted.trim().take(16).trim().ifEmpty { "Friend" }
+    return (listOf(name) + (2..taken.size + 2).map { "$name $it" }).first { it !in taken }
 }
 
-/** Fairest first: the lowest worst-case trip, then the smaller gap between the two. */
+/** [times] holds one travel time in seconds for each person, in the trip's order. */
+data class Candidate(val spot: Spot, val times: List<Int>) {
+    val worstS get() = times.max()
+    val gapMin get() = minutes(times.max()) - minutes(times.min())
+}
+
+/** Fairest first: the lowest worst-case trip, then the smaller gap between the people. */
 fun rankByFairness(candidates: List<Candidate>): List<Candidate> =
-    candidates.sortedWith(compareBy({ it.worstS }, { abs(it.youS - it.friendS) }))
+    candidates.sortedWith(compareBy({ it.worstS }, { it.times.max() - it.times.min() }))
 
 fun minutes(seconds: Int): Int = max(1, (seconds / 60.0).roundToInt())
 
@@ -46,14 +59,43 @@ fun distance(metres: Double): String = when {
     else -> "${(metres / 1000).roundToInt()} km"
 }
 
-fun gapLine(c: Candidate): String = if (c.gapMin == 0) "Same travel time for both" else "${duration(c.gapMin * 60)} apart"
-
-/** Who sets off first so that both walk in together. */
-fun leaveAdvice(c: Candidate): String = when {
-    c.gapMin == 0 -> "Leave at the same time and you'll arrive together."
-    c.youS > c.friendS -> "Leave ${duration(c.gapMin * 60)} before your friend to arrive together."
-    else -> "Your friend should leave ${duration(c.gapMin * 60)} before you to arrive together."
+fun gapLine(c: Candidate): String = when {
+    c.gapMin > 0 -> "${duration(c.gapMin * 60)} apart"
+    c.times.size > 2 -> "Same travel time for everyone"
+    else -> "Same travel time for both"
 }
+
+private fun spoken(name: String) = when (name) { YOU -> "you"; "Friend" -> "your friend"; else -> name }
+
+/** Who sets off when, so that everyone walks in together. */
+fun leaveAdvice(c: Candidate, names: List<String>): String {
+    if (c.gapMin == 0) return "Leave at the same time and you'll arrive together."
+    val order = names.zip(c.times).sortedByDescending { it.second }
+    val longest = minutes(order.first().second)
+    if (order.size == 2) {
+        val gap = duration(c.gapMin * 60)
+        val other = spoken(order.last().first)
+        return if (order.first().first == YOU) "Leave $gap before $other to arrive together."
+        else "${spoken(order.first().first).replaceFirstChar(Char::uppercase)} should leave $gap before $other to arrive together."
+    }
+    val rest = order.drop(1).groupBy({ longest - minutes(it.second) }, { spoken(it.first) })
+    val together = listOf(spoken(order.first().first)) + rest[0].orEmpty()
+    val first = together.joined().replaceFirstChar(Char::uppercase) + if (together.size > 1 || order.first().first == YOU) " set off first" else " sets off first"
+    val later = rest.filterKeys { it > 0 }.map { (min, who) -> "${who.joined()} ${duration(min * 60)} later" }
+    return "$first, then ${later.joined()}."
+}
+
+fun List<String>.joined(): String = if (size < 2) joinToString() else dropLast(1).joinToString(", ") + " and " + last()
+
+/** When this person has to leave, in milliseconds, to be there at [meetAt]. */
+fun leaveAt(meetAt: Long, travelS: Int): Long = meetAt - minutes(travelS) * 60_000L
+
+/**
+ * How far along their way someone is, from 0 to 1, when everyone leaves in time to arrive together.
+ * [clockS] counts from the moment the first of them sets off.
+ */
+fun progress(clockS: Double, travelS: Int, worstS: Int): Double =
+    if (travelS <= 0) 1.0 else ((clockS - (worstS - travelS)) / travelS).coerceIn(0.0, 1.0)
 
 private const val EARTH_M = 6_371_008.8
 
@@ -74,6 +116,22 @@ fun bearing(a: LatLng, b: LatLng): Double {
 }
 
 fun midpoint(a: LatLng, b: LatLng) = LatLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2)
+
+/** The point whose farthest person is as near as can be: the centre of the smallest circle round them all. */
+fun centreOf(points: List<LatLng>): LatLng {
+    require(points.isNotEmpty())
+    val mLng = cos(Math.toRadians(points.sumOf { it.lat } / points.size)).coerceAtLeast(1e-6)
+    fun far(lat: Double, lng: Double, p: LatLng) = (p.lat - lat).let { it * it } + ((p.lng - lng) * mLng).let { it * it }
+    var lat = points.first().lat
+    var lng = points.first().lng
+    // Steps towards the farthest point, each smaller than the last, close in on the centre.
+    for (i in 1..2_000) {
+        val p = points.maxBy { far(lat, lng, it) }
+        lat += (p.lat - lat) / (i + 1)
+        lng += (p.lng - lng) / (i + 1)
+    }
+    return LatLng(lat, lng)
+}
 
 /** A line you can ask "where am I after this share of it?" in O(log n). */
 class Track(val points: List<LatLng>) {

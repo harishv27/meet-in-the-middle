@@ -11,6 +11,15 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Holds the last good picture for a moment while the engine changes how many pixels it draws. -->
+    <ImageView
+        android:id="@+id/worldCover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:visibility="invisible" />
+
     <!-- Covers the bare globe until the first picture is there, and says so when it never comes. -->
     <LinearLayout
         android:id="@+id/veil"
@@ -201,6 +210,11 @@
                 android:contentDescription="Light and weather"
                 android:src="@drawable/ic_sky" />
             <ImageButton
+                android:id="@+id/filmButton"
+                style="@style/GlassButton"
+                android:contentDescription="Make a film to send"
+                android:src="@drawable/ic_film" />
+            <ImageButton
                 android:id="@+id/shareButton"
                 style="@style/GlassButton"
                 android:contentDescription="Send a picture of this place"
@@ -264,5 +278,98 @@
                 android:id="@+id/sceneChips"
                 style="@style/ChipRowGroup" />
         </HorizontalScrollView>
+    </LinearLayout>
+
+    <!-- Over everything while a film is made, and then to watch it and send it. -->
+    <LinearLayout
+        android:id="@+id/filmPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0B0D12"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:visibility="gone">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/filmTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/on_brand"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+            <ImageButton
+                android:id="@+id/filmClose"
+                style="@style/GlassButton"
+                android:contentDescription="Close the film"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/filmProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="How much of the film is made"
+            app:indicatorColor="@color/brand"
+            app:trackColor="#2A2E3A"
+            app:trackCornerRadius="2dp" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginVertical="16dp"
+            android:layout_weight="1">
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintDimensionRatio="9:16"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+                <ImageView
+                    android:id="@+id/filmPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#14161C"
+                    android:importantForAccessibility="no" />
+                <VideoView
+                    android:id="@+id/filmPlayer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Your film"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+        <LinearLayout
+            android:id="@+id/filmButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/filmSave"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:text="Save"
+                android:textColor="@color/on_brand" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/filmSend"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:text="Send"
+                android:textColor="@color/on_brand"
+                app:backgroundTint="@color/brand" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

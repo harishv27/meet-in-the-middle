@@ -47,9 +47,13 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.journeyapps.barcodescanner.ScanContract
@@ -75,6 +79,9 @@ import world.mappls.sdk.Itinerary
 import world.mappls.sdk.LatLng
 import world.mappls.sdk.PlaceSummary
 import world.mappls.sdk.TransitPlanRequest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.coroutines.resume
 
 /**
@@ -108,7 +115,8 @@ class MainActivity : AppCompatActivity() {
     private var shownOnMap: Any? = null
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
-        result.contents?.let { addFriend(it) }
+        result.contents?.let { addFriend(it, scannedFor) }
+        scannedFor = ""
     }
 
     private val locationPermission =
@@ -141,7 +149,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.shareButton).setOnClickListener { shareMySpot() }
         findViewById<View>(R.id.scanButton).setOnClickListener { scan() }
         findViewById<View>(R.id.enterCodeLink).setOnClickListener { showEnterFriend() }
-        findViewById<View>(R.id.clearFriendButton).setOnClickListener { model.setFriend(null) }
+        findViewById<View>(R.id.addAnotherLink).setOnClickListener { showEnterFriend() }
+        findViewById<View>(R.id.timeButton).setOnClickListener { pickTime() }
+        findViewById<View>(R.id.clearTimeButton).setOnClickListener { model.setMeetAt(null) }
+        (supportFragmentManager.findFragmentByTag(TIME) as? MaterialTimePicker)?.let(::listen)
         findViewById<View>(R.id.stopNavButton).setOnClickListener { stopDrive() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -405,23 +416,79 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun showEnterFriend() {
+        hideKeyboard() // or it comes back with the dialog gone, over the Find button
         val view = layoutInflater.inflate(R.layout.dialog_friend, null)
         val input = view.findViewById<TextInputEditText>(R.id.friendInput)
+        val name = view.findViewById<TextInputEditText>(R.id.friendName)
         show(
             MaterialAlertDialogBuilder(this).setTitle("Where's your friend?").setView(view)
-                .setPositiveButton("Use this spot") { _, _ -> addFriend(input.text?.toString().orEmpty()) }
+                .setPositiveButton("Use this spot") { _, _ -> addFriend(input.text?.toString().orEmpty(), name.text?.toString().orEmpty()) }
+                .setNeutralButton("Scan") { _, _ -> scannedFor = name.text?.toString().orEmpty(); scan() }
                 .setNegativeButton("Cancel", null),
         )
     }
 
-    private fun addFriend(codeOrName: String) {
+    /** Whose code is being scanned, when a name was typed first. */
+    private var scannedFor = ""
+
+    private fun addFriend(codeOrName: String, name: String) {
         val text = codeOrName.trim()
         if (text.isEmpty()) return
         lifecycleScope.launch {
             attempt { model.resolve(text) }
-                .onSuccess { if (it == null) toast("Couldn't find \"${text.take(40)}\".") else model.setFriend(it) }
+                .onSuccess { if (it == null) toast("Couldn't find \"${text.take(40)}\".") else if (!model.addFriend(name, it)) toast("That's everyone: up to $MAX_FRIENDS friends fit.") }
                 .onFailure { toast(it.friendly()) }
         }
+    }
+
+    private fun removeFriend(friend: Person) {
+        val before = model.state.value.friends
+        model.setFriends(before - friend)
+        Snackbar.make(findViewById(R.id.rootContainer), "${friend.name} removed", Snackbar.LENGTH_LONG)
+            .setAction("Undo") { model.setFriends(before) }
+            .apply { view.elevation = findViewById<View>(R.id.sheet).elevation + 8 } // or the sheet covers it
+            .show()
+    }
+
+    private fun renderFriends(friends: List<Person>) {
+        if (friends == shownFriends) return
+        shownFriends = friends
+        val list = findViewById<LinearLayout>(R.id.friendsList)
+        list.removeAllViews()
+        friends.forEachIndexed { i, friend ->
+            val row = layoutInflater.inflate(R.layout.item_friend, list, false)
+            row.findViewById<ImageView>(R.id.friendIcon).imageTintList = ColorStateList.valueOf(colourOf(i + 1))
+            row.findViewById<TextView>(R.id.friendStatusText).text = "${friend.name}: ${friend.spot.name}"
+            row.findViewById<View>(R.id.removeFriendButton).apply {
+                contentDescription = "Remove ${friend.name}"
+                setOnClickListener { removeFriend(friend) }
+            }
+            list.addView(row)
+        }
+        val none = friends.isEmpty()
+        findViewById<View>(R.id.addFriendRow).isVisible = none
+        findViewById<View>(R.id.enterCodeLink).isVisible = none
+        findViewById<View>(R.id.addAnotherLink).isVisible = !none && friends.size < MAX_FRIENDS
+    }
+
+    private var shownFriends: List<Person>? = null
+
+    // --- When ---
+
+    private fun pickTime() {
+        val start = model.state.value.meetAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()) } ?: ZonedDateTime.now().plusHours(2).withMinute(0)
+        val picker = MaterialTimePicker.Builder().setTitleText("When do you want to meet?")
+            .setTimeFormat(if (clock24) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
+            .setHour(start.hour).setMinute(start.minute).build()
+        listen(picker)
+        picker.show(supportFragmentManager, TIME)
+    }
+
+    /** The next time the clock shows it: later today, or tomorrow. */
+    private fun listen(picker: MaterialTimePicker) = picker.addOnPositiveButtonClickListener {
+        val now = ZonedDateTime.now()
+        val today = now.withHour(picker.hour).withMinute(picker.minute).withSecond(0).withNano(0)
+        model.setMeetAt((if (today.isAfter(now)) today else today.plusDays(1)).toInstant().toEpochMilli())
     }
 
     // --- Results ---
@@ -430,7 +497,7 @@ class MainActivity : AppCompatActivity() {
         hideKeyboard()
         lifecycleScope.launch {
             yourSpot() ?: return@launch
-            if (model.state.value.friend == null) {
+            if (model.state.value.friends.isEmpty()) {
                 showEnterFriend()
                 return@launch
             }
@@ -448,10 +515,9 @@ class MainActivity : AppCompatActivity() {
             settingText = false
         }
 
-        findViewById<View>(R.id.friendStatusCard).isVisible = state.friend != null
-        findViewById<View>(R.id.addFriendRow).isVisible = state.friend == null
-        findViewById<View>(R.id.enterCodeLink).isVisible = state.friend == null
-        findViewById<TextView>(R.id.friendStatusText).text = state.friend?.let { "Friend: ${it.name}" }
+        renderFriends(state.friends)
+        findViewById<TextView>(R.id.timeButton).text = state.meetAt?.let { "Meet ${dayAndTime(it)}" } ?: "Meet as soon as possible"
+        findViewById<View>(R.id.clearTimeButton).isVisible = state.meetAt != null
 
         val find = findViewById<MaterialButton>(R.id.findButton)
         find.isEnabled = state.busy == null
@@ -485,7 +551,7 @@ class MainActivity : AppCompatActivity() {
             card.strokeWidth = if (chosen) 2.dp() else 1.dp()
             card.setStrokeColor(ColorStateList.valueOf(getColor(if (chosen) R.color.brand else R.color.outline)))
             card.findViewById<View>(R.id.chosenDetails).isVisible = chosen
-            card.findViewById<View>(R.id.startNavButton).isEnabled = state.yourLeg != null
+            card.findViewById<View>(R.id.startNavButton).isEnabled = state.legs.isNotEmpty()
             card.findViewById<TextView>(R.id.roadReportsText).apply {
                 text = state.roads?.summary
                 isVisible = chosen && state.roads != null
@@ -496,17 +562,18 @@ class MainActivity : AppCompatActivity() {
     private fun card(index: Int, candidate: Candidate): View {
         val card = layoutInflater.inflate(R.layout.item_result, results, false)
         card.findViewById<TextView>(R.id.placeName).text = candidate.spot.name
-        card.findViewById<TextView>(R.id.timeA).text = "You ${duration(candidate.youS)}"
-        card.findViewById<TextView>(R.id.timeB).text = "Friend ${duration(candidate.friendS)}"
         card.findViewById<TextView>(R.id.gap).text = gapLine(candidate)
-        card.findViewById<TextView>(R.id.advice).text = leaveAdvice(candidate)
+        card.findViewById<TextView>(R.id.advice).text = advice(candidate, model.state.value.names, model.state.value.meetAt)
         card.findViewById<View>(R.id.fairestBadge).isVisible = index == 0
         // Each bar is that person's share of the longest trip in the list.
         val longest = shownCandidates.maxOf { it.worstS }.coerceAtLeast(1)
-        card.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.barA)
-            .progress = candidate.youS * 100 / longest
-        card.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.barB)
-            .progress = candidate.friendS * 100 / longest
+        val rows = card.findViewById<LinearLayout>(R.id.times)
+        model.state.value.names.zip(candidate.times).forEachIndexed { i, (name, seconds) ->
+            val row = layoutInflater.inflate(R.layout.item_time, rows, false)
+            row.findViewById<TextView>(R.id.time).text = "$name ${duration(seconds)}"
+            row.findViewById<LinearProgressIndicator>(R.id.bar).apply { setIndicatorColor(colourOf(i)); progress = seconds * 100 / longest }
+            rows.addView(row)
+        }
         card.setOnClickListener { stopDrive(); model.select(index) }
         card.findViewById<View>(R.id.preview3dButton).setOnClickListener { openWorld() }
         card.findViewById<View>(R.id.startNavButton).setOnClickListener { startDrive() }
@@ -518,20 +585,22 @@ class MainActivity : AppCompatActivity() {
     private fun drawMap(state: PlannerState) {
         val map = map ?: return
         if (navigation != null) return
-        val now = listOf(state.you, state.friend, state.chosen, state.yourLeg, state.friendLeg)
+        val now = listOf(state.you, state.friends, state.chosen, state.legs)
         if (now == shownOnMap) return
         shownOnMap = now
 
         map.clearMarkers()
         state.you?.let { map.addMarker(MapplsMarker(id = "you", location = it.location, label = "Y", colour = "#4F7CFF")) }
-        state.friend?.let { map.addMarker(MapplsMarker(id = "friend", location = it.location, label = "F", colour = "#F5A524")) }
+        state.friends.forEachIndexed { i, friend ->
+            map.addMarker(MapplsMarker(id = "friend:$i", location = friend.spot.location, label = friend.name.take(1).uppercase(), colour = "#%06X".format(PEOPLE[i + 1])))
+        }
         state.chosen?.let {
             map.addMarker(MapplsMarker(id = "meet", location = it.spot.location, kind = MapplsMarkerKind.DESTINATION))
         }
-        val legs = listOfNotNull(state.yourLeg, state.friendLeg)
+        val legs = state.legs
         if (legs.isEmpty()) map.clearRoutes() else map.showRoutes(legs.map { it.route }, selected = legs.first().route.id)
 
-        val seen = listOfNotNull(state.you?.location, state.friend?.location, state.chosen?.spot?.location) + legs.flatMap { it.track.points }
+        val seen = listOfNotNull(state.you?.location, state.chosen?.spot?.location) + state.friends.map { it.spot.location } + legs.flatMap { it.track.points }
         if (seen.isEmpty()) return
         sheet.post { if (!isDestroyed) show(map, seen) }
     }
@@ -570,7 +639,7 @@ class MainActivity : AppCompatActivity() {
         val you = now.you ?: return
         val chosen = now.chosen ?: return
         lifecycleScope.launch {
-            attempt { client.transit.plan(TransitPlanRequest(origin = you.location, destination = chosen.spot.location)) }
+            attempt { client.transit.plan(TransitPlanRequest(origin = you.location, destination = chosen.spot.location, departAt = now.meetAt?.let { isoTime(leaveAt(it, chosen.times.first())) })) }
                 .onSuccess { plans ->
                     if (plans.isEmpty()) toast("No public transport found for this trip.") else showList("Public transport", plans.map(::describe))
                 }
@@ -631,7 +700,7 @@ class MainActivity : AppCompatActivity() {
         answer.text = null
         list.removeAllViews()
         val now = model.state.value
-        val near = now.chosen?.spot?.location ?: now.you?.location ?: now.friend?.location ?: bengaluru
+        val near = now.chosen?.spot?.location ?: now.you?.location ?: now.friends.firstOrNull()?.spot?.location ?: bengaluru
         attempt { client.ask(q = question, near = near) }
             .onSuccess { response ->
                 answer.text = response.answer
@@ -652,7 +721,7 @@ class MainActivity : AppCompatActivity() {
     // --- A simulated drive on the flat map; the 3D one is in WorldActivity ---
 
     private fun startDrive() {
-        val leg = model.state.value.yourLeg ?: return
+        val leg = model.state.value.legs.firstOrNull() ?: return
         val map = map ?: return
         stopDrive()
         val nav = MapplsNavigation(
@@ -721,6 +790,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         mapView.onStart()
+        clock24 = android.text.format.DateFormat.is24HourFormat(this)
         model.syncFromTrip()
     }
 
@@ -745,5 +815,6 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val CREDIT = "© MAPPLS"
+        const val TIME = "time"
     }
 }

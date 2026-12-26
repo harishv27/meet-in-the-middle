@@ -6,12 +6,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import world.mappls.sdk.LatLng
 import world.mappls.sdk.MapplsPin
 import world.mappls.sdk.PlaceSummary
@@ -22,28 +25,30 @@ data class RoadReport(val summary: String, val incidents: List<RoadIncident>)
 
 data class PlannerState(
     val you: Spot? = null,
-    val friend: Spot? = null,
+    val friends: List<Person> = emptyList(),
+    val meetAt: Long? = null,
     val kind: PlaceKind = PlaceKind.CAFE,
     val busy: String? = null,
     val error: String? = null,
     val candidates: List<Candidate> = emptyList(),
     val selected: Int = -1,
-    val yourLeg: Leg? = null,
-    val friendLeg: Leg? = null,
+    val legs: List<Leg> = emptyList(),
     val roads: RoadReport? = null,
 ) {
+    val names: List<String> get() = listOf(YOU) + friends.map { it.name }
     val chosen: Candidate? get() = candidates.getOrNull(selected)
 }
 
-/** Everything the first screen knows. Lives through rotation; both spots live through process death too. */
+/** Everything the first screen knows. Lives through rotation; everyone's spot lives through process death too. */
 class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val meet = app as MeetApp
     private val client get() = meet.client
 
     private val _state = MutableStateFlow(
         PlannerState(
-            you = restore("you"),
-            friend = restore("friend"),
+            you = restore("you").firstOrNull()?.spot,
+            friends = restore("friends"),
+            meetAt = saved.get<Long>("meetAt")?.takeIf { it > System.currentTimeMillis() },
             kind = PlaceKind.entries.getOrElse(saved.get<Int>("kind") ?: 0) { PlaceKind.CAFE },
         ),
     )
@@ -56,7 +61,7 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
         // 3D needs a lot of memory, and the system may drop this screen meanwhile. The trip it was
         // opened with is still in the app, so the person comes back to their list all the same.
         val now = _state.value
-        meet.trip?.takeIf { it.you.location == now.you?.location && it.friend.location == now.friend?.location }?.let { trip ->
+        meet.trip?.takeIf { it.people == now.people() && it.meetAt == now.meetAt }?.let { trip ->
             _state.update { it.copy(candidates = trip.candidates) }
             select(trip.selected)
         }
@@ -64,13 +69,31 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
 
     fun setYou(spot: Spot?) {
         if (spot == _state.value.you) return
-        store("you", spot)
+        store("you", listOfNotNull(spot?.let { Person(YOU, it) }))
         clearResults { it.copy(you = spot) }
     }
 
-    fun setFriend(spot: Spot?) {
-        store("friend", spot)
-        clearResults { it.copy(friend = spot) }
+    /** False when the group is full. */
+    fun addFriend(name: String, spot: Spot): Boolean {
+        val friends = _state.value.friends
+        if (friends.size >= MAX_FRIENDS) return false
+        val taken = friends.map { it.name } + YOU
+        setFriends(friends + Person(nameFor(taken, name), spot))
+        return true
+    }
+
+    fun setFriends(friends: List<Person>) {
+        store("friends", friends)
+        clearResults { it.copy(friends = friends) }
+    }
+
+    /** Null: as soon as everyone can be there. */
+    fun setMeetAt(at: Long?) {
+        if (at == _state.value.meetAt) return
+        val searchAgain = _state.value.candidates.isNotEmpty()
+        saved["meetAt"] = at
+        clearResults { it.copy(meetAt = at) }
+        if (searchAgain) find()
     }
 
     fun setKind(kind: PlaceKind) {
@@ -87,7 +110,7 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
         _state.update {
             change(it).copy(
                 busy = null, error = null, candidates = emptyList(), selected = -1,
-                yourLeg = null, friendLeg = null, roads = null,
+                legs = emptyList(), roads = null,
             )
         }
     }
@@ -111,28 +134,31 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
     }
 
     fun find() {
-        val you = _state.value.you ?: return
-        val friend = _state.value.friend ?: return
+        if (_state.value.meetAt?.let { it <= System.currentTimeMillis() } == true) setMeetAt(null)
+        val people = _state.value.people() ?: return
         val kind = _state.value.kind
-        clearResults { it.copy(busy = "Finding the middle of your two trips…") }
+        val meetAt = _state.value.meetAt
+        clearResults { it.copy(busy = "Finding the middle of your trips…") }
         search = viewModelScope.launch {
             val outcome = attempt {
-                val middle = middleOf(you.location, friend.location)
+                val middle = middleOf(people.map { it.spot.location })
                 _state.update { it.copy(busy = "Looking for ${kind.plural} there…") }
                 val places = placesAround(middle, kind)
                 if (places.isEmpty()) return@attempt emptyList()
-                _state.update { it.copy(busy = "Comparing both travel times…") }
+                _state.update { it.copy(busy = "Comparing everyone's travel times…") }
                 val times = client.routes.matrix(
-                    origins = listOf(you.location, friend.location),
+                    origins = people.map { it.spot.location },
                     destinations = places.map { it.location },
                 ).durationsS
-                rankByFairness(
+                val ranked = rankByFairness(
                     places.mapIndexedNotNull { i, spot ->
-                        val yours = times.getOrNull(0)?.getOrNull(i) ?: return@mapIndexedNotNull null
-                        val theirs = times.getOrNull(1)?.getOrNull(i) ?: return@mapIndexedNotNull null
-                        Candidate(spot, yours.toInt(), theirs.toInt())
+                        val each = people.indices.map { p -> times.getOrNull(p)?.getOrNull(i)?.toInt() ?: return@mapIndexedNotNull null }
+                        Candidate(spot, each)
                     },
                 )
+                if (meetAt == null) return@attempt ranked
+                _state.update { it.copy(busy = "Checking the traffic for ${clockTime(meetAt)}…") }
+                inTrafficOf(meetAt, people, ranked.take(TIMED))
             }
             outcome.onSuccess { found ->
                 if (found.isEmpty()) {
@@ -145,12 +171,30 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
         }
     }
 
-    /** Half way along the drive between the two, which can be far from the straight-line middle. */
-    private suspend fun middleOf(a: LatLng, b: LatLng): LatLng =
-        attempt { meet.leg(a, b).track.at(0.5) }.getOrElse { e ->
+    /**
+     * The table of times only knows the traffic of this minute, and an evening trip can take twice
+     * as long. So the best few are routed again for the hour of the meeting, and ranked by that.
+     */
+    private suspend fun inTrafficOf(meetAt: Long, people: List<Person>, best: List<Candidate>): List<Candidate> = coroutineScope {
+        val few = Semaphore(5)
+        rankByFairness(
+            best.map { c ->
+                async {
+                    val legs = people.map { p -> async { few.withPermit { meet.leg(p.spot.location, c.spot.location, meetAt) } } }.awaitAll()
+                    c.copy(times = legs.map { it.route.durationS.toInt() })
+                }
+            }.awaitAll(),
+        )
+    }
+
+    /** For two: half way along the drive, which can be far from the straight-line middle. */
+    private suspend fun middleOf(starts: List<LatLng>): LatLng {
+        if (starts.size != 2) return centreOf(starts)
+        return attempt { meet.leg(starts[0], starts[1]).track.at(0.5) }.getOrElse { e ->
             if ((e as? world.mappls.sdk.MapplsException)?.isNetwork == true) throw e
-            midpoint(a, b)
+            midpoint(starts[0], starts[1])
         }
+    }
 
     /** Widens the circle until there is something to choose from. */
     private suspend fun placesAround(middle: LatLng, kind: PlaceKind): List<Spot> {
@@ -167,23 +211,16 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
 
     fun select(index: Int) {
         val now = _state.value
-        val you = now.you ?: return
-        val friend = now.friend ?: return
+        val people = now.people() ?: return
         val chosen = now.candidates.getOrNull(index) ?: return
-        if (index == now.selected && now.yourLeg != null) return
+        if (index == now.selected && now.legs.isNotEmpty()) return
         selection?.cancel()
-        _state.update { it.copy(selected = index, yourLeg = null, friendLeg = null, roads = null, error = null) }
+        _state.update { it.copy(selected = index, legs = emptyList(), roads = null, error = null) }
         selection = viewModelScope.launch {
-            attempt {
-                coroutineScope {
-                    val yours = async { meet.leg(you.location, chosen.spot.location) }
-                    val theirs = async { meet.leg(friend.location, chosen.spot.location) }
-                    yours.await() to theirs.await()
-                }
-            }.onSuccess { (yours, theirs) ->
-                _state.update { it.copy(yourLeg = yours, friendLeg = theirs) }
+            attempt { meet.legs(people, chosen.spot.location, now.meetAt) }.onSuccess { legs ->
+                _state.update { it.copy(legs = legs) }
                 // A bonus: without it the rest of the screen stands.
-                attempt { roadReport(yours) }.onSuccess { report -> _state.update { it.copy(roads = report) } }
+                attempt { roadReport(legs.first()) }.onSuccess { report -> _state.update { it.copy(roads = report) } }
             }.onFailure { e -> _state.update { it.copy(error = e.friendly()) } }
         }
     }
@@ -208,7 +245,7 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
     fun openTrip(): Boolean {
         val now = _state.value
         if (now.chosen == null) return false
-        meet.trip = Trip(now.you ?: return false, now.friend ?: return false, now.candidates, now.selected)
+        meet.trip = Trip(now.people() ?: return false, now.candidates, now.selected, now.meetAt)
         return true
     }
 
@@ -218,15 +255,23 @@ class PlannerViewModel(app: Application, private val saved: SavedStateHandle) : 
         if (trip.candidates === _state.value.candidates && trip.selected != _state.value.selected) select(trip.selected)
     }
 
-    private fun store(key: String, spot: Spot?) {
-        saved[key] = spot?.let { arrayListOf(it.name, it.location.lat.toString(), it.location.lng.toString()) }
+    private fun store(key: String, people: List<Person>) {
+        saved[key] = ArrayList(people.flatMap { listOf(it.name, it.spot.name, it.spot.location.lat.toString(), it.spot.location.lng.toString()) })
     }
 
-    private fun restore(key: String): Spot? {
-        val parts = saved.get<ArrayList<String>>(key) ?: return null
-        return Spot(parts[0], LatLng(parts[1].toDouble(), parts[2].toDouble()))
+    private fun restore(key: String): List<Person> = saved.get<ArrayList<String>>(key).orEmpty().chunked(4).map { (name, place, lat, lng) ->
+        Person(name, Spot(place, LatLng(lat.toDouble(), lng.toDouble())))
+    }
+
+    private companion object {
+        /** How many of the best places are routed again for the hour of the meeting. */
+        const val TIMED = 5
     }
 }
+
+/** Everyone, you first; null until there are two. */
+private fun PlannerState.people(): List<Person>? =
+    you?.takeIf { friends.isNotEmpty() }?.let { listOf(Person(YOU, it)) + friends }
 
 fun PlaceSummary.toSpot() = Spot(name, location, pin.ifBlank { null })
 

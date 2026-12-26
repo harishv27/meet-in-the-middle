@@ -13,7 +13,7 @@ class CoreTest {
     private val whitefield = LatLng(12.9698, 77.7500)
     private val koramangala = LatLng(12.9352, 77.6245)
 
-    private fun candidate(name: String, you: Int, friend: Int) = Candidate(Spot(name, whitefield), you, friend)
+    private fun candidate(name: String, you: Int, friend: Int) = Candidate(Spot(name, whitefield), listOf(you, friend))
 
     @Test fun `ranks by the worse trip, then by the smaller gap`() {
         val ranked = rankByFairness(
@@ -22,10 +22,50 @@ class CoreTest {
         assertEquals(listOf("even", "wide", "lopsided"), ranked.map { it.spot.name })
     }
 
+    private val two = listOf(YOU, "Friend")
+
     @Test fun `advice names the person with the longer trip`() {
-        assertTrue(leaveAdvice(candidate("a", 1800, 1200)).startsWith("Leave 10 min before your friend"))
-        assertTrue(leaveAdvice(candidate("a", 1200, 1800)).startsWith("Your friend should leave 10 min"))
-        assertTrue(leaveAdvice(candidate("a", 1200, 1210)).contains("same time"))
+        assertEquals("Leave 10 min before your friend to arrive together.", leaveAdvice(candidate("a", 1800, 1200), two))
+        assertEquals("Your friend should leave 10 min before you to arrive together.", leaveAdvice(candidate("a", 1200, 1800), two))
+        assertEquals("Asha should leave 10 min before you to arrive together.", leaveAdvice(candidate("a", 1200, 1800), listOf(YOU, "Asha")))
+        assertTrue(leaveAdvice(candidate("a", 1200, 1210), two).contains("same time"))
+    }
+
+    @Test fun `advice for a group says who follows whom`() {
+        fun say(vararg times: Int) = leaveAdvice(Candidate(Spot("a", whitefield), times.toList()), listOf(YOU, "Asha", "Ravi"))
+        assertEquals("Asha sets off first, then you 5 min later and Ravi 10 min later.", say(1500, 1800, 1200))
+        assertEquals("You set off first, then Asha and Ravi 10 min later.", say(1800, 1200, 1200))
+        assertEquals("You and Asha set off first, then Ravi 10 min later.", say(1800, 1800, 1200))
+        assertTrue(say(1200, 1200, 1200).contains("same time"))
+    }
+
+    @Test fun `a group is ranked by whoever has it worst`() {
+        val ranked = rankByFairness(listOf(Candidate(Spot("near two", whitefield), listOf(300, 300, 2400)), Candidate(Spot("fair", whitefield), listOf(1200, 1300, 1100))))
+        assertEquals("fair", ranked.first().spot.name)
+    }
+
+    @Test fun `everyone leaves in time and arrives together`() {
+        assertEquals(0.0, progress(300.0, 600, 1200), 1e-9)
+        assertEquals(0.5, progress(900.0, 600, 1200), 1e-9)
+        for (travel in listOf(0, 60, 600, 1200)) assertEquals(1.0, progress(1200.0, travel, 1200), 1e-9)
+        assertEquals(1_000_000_000L - 20 * 60_000, leaveAt(1_000_000_000L, 1200))
+    }
+
+    @Test fun `the centre is as near as can be to the farthest person`() {
+        val square = listOf(LatLng(0.0, 0.0), LatLng(0.0, 1.0), LatLng(1.0, 0.0), LatLng(0.9, 0.9))
+        val c = centreOf(square)
+        assertEquals(0.5, c.lat, 0.01)
+        assertEquals(0.5, c.lng, 0.01)
+        assertEquals(whitefield, centreOf(listOf(whitefield)))
+        // Two people close together do not pull the middle away from the third.
+        assertEquals(0.5, centreOf(listOf(LatLng(0.0, 0.0), LatLng(0.0, 0.01), LatLng(0.0, 1.0))).lng, 0.01)
+    }
+
+    @Test fun `friends without a name still differ`() {
+        assertEquals("Friend", nameFor(listOf(YOU)))
+        assertEquals("Friend 2", nameFor(listOf(YOU, "Friend")))
+        assertEquals("Friend", nameFor(listOf(YOU, "Friend 2")))
+        assertEquals("Asha 2", nameFor(listOf(YOU, "Asha"), " Asha "))
     }
 
     @Test fun `durations and distances read well`() {
